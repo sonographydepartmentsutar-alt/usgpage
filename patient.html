@@ -23,7 +23,9 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const fd=ms=>{const d=new Date(ms);return String(d.getDate()).padStart(2,"0")+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+d.getFullYear()};
 async function api(b){
   const r=await fetch(SCRIPT_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(b),credentials:"omit",redirect:"follow"});
-  return JSON.parse(await r.text());
+  const t=await r.text();
+  try{return JSON.parse(t)}catch(e){
+    throw new Error("The Google script returned a web page instead of data (HTTP "+r.status+"): "+t.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,90)+" - the script deployment must be: Execute as Me, Access Anyone, using its latest version")}
 }
 function blobUrl(b64,mime){const bin=atob(b64),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return URL.createObjectURL(new Blob([a],{type:mime}))}
 function save(name,url){const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove()}
@@ -31,8 +33,9 @@ let I=null,S=null;
 async function boot(){
   const t=(new URLSearchParams(location.search).get("t")||"").replace(/[^a-f0-9]/g,"");
   const a=$("app");
-  try{I=await api({action:"info",token:t})}catch(e){a.innerHTML='<div class="box bad"><b>Could not reach the server.</b><br>Please check your internet connection and open the link again.</div>';return}
-  if(!I.valid){a.innerHTML='<div class="box bad"><b>This link is invalid, has expired, or the images are still being uploaded.</b><br>If the report was issued just now, please try again in a few minutes. Images are deleted automatically after one month. Please contact '+esc(I.clinic||"the clinic")+(I.phone?" ("+esc(I.phone)+")":"")+" if you need them again.</div>";return}
+  try{I=await api({action:"info",token:t})}catch(e){a.innerHTML='<div class="box bad"><b>Could not reach the server.</b><br>Please check your internet connection and open the link again.<div class="s" style="margin-top:10px;word-break:break-all">Technical detail for the clinic: '+esc(e.message||e)+'<br>Script: '+esc(SCRIPT_URL.slice(0,60))+'…'+esc(SCRIPT_URL.slice(-12))+'</div></div>';return}
+  if(I&&I.ok===false){a.innerHTML='<div class="box bad"><b>The clinic server refused the request.</b><div class="s">'+esc(I.error||"")+(I.error==="unauthorised"?" - the Google script is an OLD version: open Apps Script > Deploy > Manage deployments > pencil > New version > Deploy":"")+'</div></div>';return}
+  if(!I.valid){a.innerHTML='<div class="box bad"><b>This link is invalid, has expired, or the images are still being uploaded.</b><br>If the report was issued just now, please try again in a few minutes. Images are deleted automatically when the link expires. Please contact '+esc(I.clinic||"the clinic")+(I.phone?" ("+esc(I.phone)+")":"")+" if you need them again.</div>";return}
   a.innerHTML='<div class="box warn"><b>&#9888; PRIVACY NOTICE - PLEASE READ</b><ul>'
    +'<li>These images are the <b>confidential medical record of the patient named in the report</b> ('+esc(I.masked)+').</li>'
    +'<li><b>Only the patient herself</b> (or her legal guardian) may open and download them. Do not forward this link or the images to anyone else, and do not post them on social media.</li>'
@@ -54,14 +57,18 @@ async function boot(){
 function show(){
   const a=$("app");
   a.innerHTML='<div class="box"><b>'+esc(S.name)+'</b><div class="s">Available until '+fd(S.exp)+'. Tap Download on each image.</div><button id="all">Download all</button></div><div class="g" id="g"></div>';
+  if(!S.files.length){$("g").outerHTML='<div class="box warn"><b>No images found yet.</b><br>They may still be uploading from the clinic. Please wait a few minutes and open the link again. If this continues, contact '+esc(I.clinic||"the clinic")+'.</div>';$("all").style.display="none";return}
   const g=$("g"),L=S.files.map(f=>{const d=document.createElement("div");d.innerHTML='<div class="s">Loading...</div>';g.appendChild(d);return{f,d}});
-  (async()=>{for(const it of L){
+  async function load(it){
+    it.d.innerHTML='<div class="s">Loading...</div>';
     try{const r=await api({action:"image",session:S.session,id:it.f.id});
-      if(!r.ok){it.d.innerHTML='<div class="s">'+esc(r.error)+'</div>';continue}
+      if(!r.ok){fail(it,r.error);return}
       it.url=blobUrl(r.b64,r.mime);it.name=r.name;
       it.d.innerHTML='<img src="'+it.url+'"><button>Download</button>';
       it.d.querySelector("button").onclick=()=>save(it.name,it.url);
-    }catch(e){it.d.innerHTML='<div class="s">Failed - reload and retry</div>'}}})();
+    }catch(e){fail(it,e.message||"network error")}}
+  function fail(it,msg){it.d.innerHTML='<div class="s" style="color:#ff8a80">'+esc(msg)+'</div><button>Retry</button>';it.d.querySelector("button").onclick=()=>load(it)}
+  (async()=>{for(const it of L){await load(it)}})();
   $("all").onclick=()=>{let k=0;(function t(){while(k<L.length&&!L[k].url)k++;if(k>=L.length)return;save(L[k].name,L[k].url);k++;setTimeout(t,700)})()};
 }
 boot();
