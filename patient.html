@@ -17,7 +17,7 @@ li{margin:6px 0}
 </style></head><body><div class="w"><h1>&#128203; Your ultrasound images</h1><div id="app"><div class="box">Loading…</div></div></div>
 <script>
 "use strict";
-const SCRIPT_URL="__SCRIPT_URL__";               // filled in by the dashboard (Cloud settings > Create patient page file)
+const SCRIPT_URL="https://script.google.com/macros/s/AKfycbw7UYVtfXHv3uwlYJgLQNJx5FPh6VzQ52kAtjMS9A4OpxCaiTpJ2V6NNRS57TLqOH5DRw/exec";               // filled in by the dashboard (Cloud settings > Create patient page file)
 const $=i=>document.getElementById(i);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fd=ms=>{const d=new Date(ms);return String(d.getDate()).padStart(2,"0")+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+d.getFullYear()};
